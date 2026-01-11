@@ -12,7 +12,10 @@ import (
 )
 
 func main() {
-	appState := state.InitAppState()
+	appState, err := state.InitAppState("config.yml")
+	if err != nil {
+		log.Fatal("Failed to initialize app state:", err)
+	}
 
 	l, err := net.Listen("tcp", ":6379")
 	if err != nil {

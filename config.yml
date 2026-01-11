@@ -1,0 +1,21 @@
+data:
+  dir: ./data
+
+aof:
+  appendonly: true
+  appendfilename: backup.aof
+  appendfsync: everysec
+
+rdb:
+  save:
+    - seconds: 5
+      changes: 3
+  dbfilename: backup.rdb
+
+auth:
+  requirepass: goisking
+
+memory:
+  maxmemory: 256
+  maxmemory-policy: allkeys-lfu
+  maxmemory-samples: 50
