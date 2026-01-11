@@ -1,8 +1,6 @@
 package commands
 
 import (
-	"fmt"
-	"net"
 	"strings"
 
 	"redis/internals/protocol"
@@ -18,24 +16,67 @@ func GetHandlers() map[string]HandlerType {
 		"DELETE": Delete,
 		"EXISTS": Exists,
 		"KEYS":   Keys,
+		"EXPIRE": Expire,
+		"TTL":    TTL,
 	}
 }
 
-func Handle(conn net.Conn, v *protocol.Value, appState *state.AppState) {
+func isSafeCommand(operation string) bool {
+	switch operation {
+	case "AUTH", "HELLO", "PING", "QUIT":
+		return true
+	default:
+		return false
+	}
+}
+
+func Handle(userState *state.User, v *protocol.Value, appState *state.AppState) {
 	if len(v.Array) == 0 {
-		conn.Write([]byte("-ERR empty command\r\n"))
+		writeResponse(userState, &protocol.Value{Typ: protocol.ERROR, Err: "ERR empty command"})
 		return
 	}
 
 	handlers := GetHandlers()
 
 	operation := strings.ToUpper(v.Array[0].Bulk)
+
+	if operation == "AUTH" {
+		Auth(v, appState, userState)
+		return
+	}
+
+	if appState.RequirePass() && !userState.Auth && !isSafeCommand(operation) {
+		writeResponse(userState, &protocol.Value{Typ: protocol.ERROR, Err: "NOAUTH Authentication required"})
+		return
+	}
+
+	if operation == "MULTI" {
+		Multi(v, appState, userState)
+		return
+	}
+
+	if operation == "EXEC" {
+		Exec(v, appState, userState)
+		return
+	}
+
+	if operation == "DISCARD" {
+		Discard(v, appState, userState)
+		return
+	}
+
+	if userState.InTransaction {
+		userState.CommandQueue = append(userState.CommandQueue, v)
+		writeResponse(userState, &protocol.Value{Typ: protocol.STRING, Str: "QUEUED"})
+		return
+	}
+
 	handler, ok := handlers[operation]
 	if !ok {
-		conn.Write([]byte(fmt.Sprintf("-ERR unknown command '%s'\r\n", operation)))
+		writeResponse(userState, &protocol.Value{Typ: protocol.ERROR, Err: "ERR unknown command '" + operation + "'"})
 		return
 	}
 
 	result := handler(v, appState)
-	conn.Write(result.Marshal())
+	writeResponse(userState, result)
 }

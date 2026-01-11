@@ -14,11 +14,16 @@ func Get(v *protocol.Value, appState *state.AppState) *protocol.Value {
 		}
 	}
 
-	appState.DB.Mutex.RLock()
-	defer appState.DB.Mutex.RUnlock()
+	appState.DB.Mutex.Lock()
+	defer appState.DB.Mutex.Unlock()
 
 	key := v.Array[1].Bulk
-	val, ok := appState.DB.Hashtable[key]
+
+	if deleteIfExpired(key, appState) {
+		return &protocol.Value{Typ: protocol.NULL}
+	}
+
+	valStruct, ok := appState.DB.Hashtable[key]
 
 	if !ok {
 		return &protocol.Value{Typ: protocol.NULL}
@@ -26,6 +31,6 @@ func Get(v *protocol.Value, appState *state.AppState) *protocol.Value {
 
 	return &protocol.Value{
 		Typ:  protocol.BULK,
-		Bulk: val,
+		Bulk: valStruct.Val,
 	}
 }

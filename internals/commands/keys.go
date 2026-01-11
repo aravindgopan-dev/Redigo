@@ -16,13 +16,17 @@ func Keys(v *protocol.Value, appState *state.AppState) *protocol.Value {
 		}
 	}
 
-	appState.DB.Mutex.RLock()
-	defer appState.DB.Mutex.RUnlock()
+	appState.DB.Mutex.Lock()
+	defer appState.DB.Mutex.Unlock()
 
 	pattern := v.Array[1].Bulk
 	matchingKeys := []protocol.Value{}
 
 	for key := range appState.DB.Hashtable {
+		if deleteIfExpired(key, appState) {
+			continue
+		}
+
 		matched, err := path.Match(pattern, key)
 		if err != nil {
 			return &protocol.Value{

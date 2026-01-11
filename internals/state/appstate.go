@@ -3,10 +3,16 @@ package state
 import (
 	"redis/internals/ymlparser"
 	"sync"
+	"time"
 )
 
+type Val struct {
+	Val string
+	TTL time.Time
+}
+
 type DB struct {
-	Hashtable map[string]string
+	Hashtable map[string]*Val
 	Mutex     sync.RWMutex
 }
 
@@ -23,8 +29,16 @@ func InitAppState(configPath string) (*AppState, error) {
 
 	return &AppState{
 		DB: &DB{
-			Hashtable: make(map[string]string),
+			Hashtable: make(map[string]*Val),
 		},
 		config: cfg,
 	}, nil
+}
+
+func (a *AppState) RequirePass() bool {
+	return a.config.Auth.RequirePass != ""
+}
+
+func (a *AppState) GetPassword() string {
+	return a.config.Auth.RequirePass
 }

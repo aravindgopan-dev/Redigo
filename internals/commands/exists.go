@@ -13,12 +13,17 @@ func Exists(v *protocol.Value, appState *state.AppState) *protocol.Value {
 		}
 	}
 
-	appState.DB.Mutex.RLock()
-	defer appState.DB.Mutex.RUnlock()
+	appState.DB.Mutex.Lock()
+	defer appState.DB.Mutex.Unlock()
 
 	existsCount := 0
 	for i := 1; i < len(v.Array); i++ {
 		key := v.Array[i].Bulk
+
+		if deleteIfExpired(key, appState) {
+			continue
+		}
+
 		if _, exists := appState.DB.Hashtable[key]; exists {
 			existsCount++
 		}

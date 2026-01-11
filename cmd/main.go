@@ -37,6 +37,7 @@ func main() {
 
 func handleConnection(conn net.Conn, appState *state.AppState) {
 	r := bufio.NewReader(conn)
+	userState := &state.User{Conn: conn, Auth: false}
 	log.Println("connection accepted for", conn.LocalAddr().String())
 	for {
 		v := protocol.Value{}
@@ -47,6 +48,6 @@ func handleConnection(conn net.Conn, appState *state.AppState) {
 			return
 		}
 
-		commands.Handle(conn, &v, appState)
+		commands.Handle(userState, &v, appState)
 	}
 }
