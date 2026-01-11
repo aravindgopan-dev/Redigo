@@ -1,10 +1,8 @@
 package state
 
 import (
-	"log"
-	"redis/internals/protocol"
+	"redis/internals/aof"
 	"redis/internals/ymlparser"
-	"strings"
 	"sync"
 	"time"
 )
@@ -21,7 +19,7 @@ type DB struct {
 
 type AppState struct {
 	DB     *DB
-	AOF    *AOF
+	AOF    *aof.AOF
 	config *ymlparser.Config
 }
 
@@ -38,54 +36,28 @@ func InitAppState(configPath string) (*AppState, error) {
 		config: cfg,
 	}
 
-	// Initialize AOF if enabled
 	if cfg.AOF.AppendOnly {
 		aofPath := cfg.Data.Dir + "/" + cfg.AOF.AppendFile
 
-		// Open AOF for writing new commands
-		aofInstance, err := NewAOF(aofPath)
+		aofInstance, err := aof.New(aofPath)
 		if err != nil {
 			return nil, err
 		}
 		appState.AOF = aofInstance
 
-		// Replay existing AOF file to restore state
-		commands, err := aofInstance.Replay()
-		if err != nil {
+		if err := aofInstance.Replay(appState); err != nil {
 			return nil, err
-		}
-		for _, v := range commands {
-			appState.replayCommand(&v)
 		}
 	}
 
 	return appState, nil
 }
+func (a *AppState) Set(key, value string) {
+	a.DB.Hashtable[key] = &Val{Val: value, TTL: time.Time{}}
+}
 
-// replayCommand applies a command from AOF to restore state (no auth required)
-func (a *AppState) replayCommand(v *protocol.Value) {
-	if len(v.Array) == 0 {
-		return
-	}
-
-	operation := strings.ToUpper(v.Array[0].Bulk)
-
-	switch operation {
-	case "SET":
-		if len(v.Array) >= 3 {
-			key := v.Array[1].Bulk
-			value := v.Array[2].Bulk
-			a.DB.Hashtable[key] = &Val{Val: value, TTL: time.Time{}}
-			log.Printf("AOF replay: SET %s", key)
-		}
-	case "DELETE":
-		if len(v.Array) >= 2 {
-			key := v.Array[1].Bulk
-			delete(a.DB.Hashtable, key)
-			log.Printf("AOF replay: DELETE %s", key)
-		}
-	
-	}
+func (a *AppState) Delete(key string) {
+	delete(a.DB.Hashtable, key)
 }
 
 func (a *AppState) RequirePass() bool {

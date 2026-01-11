@@ -7,19 +7,18 @@ import (
 	"path/filepath"
 	"sync"
 
+	"log"
 	"redis/internals/protocol"
+	"strings"
 )
 
-// bufferPool reduces GC pressure by reusing byte slices for writes
-var bufferPool = sync.Pool{
-	New: func() interface{} {
-		return make([]byte, 0, 4096)
-	},
+type StateReceiver interface {
+	Set(key, value string)
+	Delete(key string)
 }
 
 type AOF struct {
 	file   *os.File
-	writer *bufio.Writer // Optimization 1: Buffered writer for reduced syscalls
 	path   string
 	mu     sync.RWMutex
 	closed bool
@@ -36,9 +35,8 @@ func New(path string) (*AOF, error) {
 	}
 
 	return &AOF{
-		file:   f,
-		writer: bufio.NewWriter(f), // Optimization 1: Wrap file with buffered writer
-		path:   path,
+		file: f,
+		path: path,
 	}, nil
 }
 
@@ -50,30 +48,16 @@ func (a *AOF) Write(cmd *protocol.Value) error {
 		return os.ErrClosed
 	}
 
-	// Optimization 6: Use pooled buffer to reduce allocations
-	buf := bufferPool.Get().([]byte)
-	buf = buf[:0] // Reset length, keep capacity
-	defer bufferPool.Put(buf)
-
-	data := cmd.Marshal()
-	buf = append(buf, data...)
-
-	_, err := a.writer.Write(buf)
+	_, err := a.file.Write(cmd.Marshal())
 	return err
 }
 
-// Optimization 2: Use RLock since Sync doesn't modify struct fields
 func (a *AOF) Sync() error {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
 
 	if a.closed {
 		return os.ErrClosed
-	}
-
-	// Flush the buffered writer first
-	if err := a.writer.Flush(); err != nil {
-		return err
 	}
 
 	return a.file.Sync()
@@ -89,35 +73,58 @@ func (a *AOF) Close() error {
 
 	a.closed = true
 
-	// Flush buffered writer before closing
-	if err := a.writer.Flush(); err != nil {
-		return err
-	}
-
 	return a.file.Close()
 }
 
-// Optimization 5: Add lock protection during replay to prevent data races
-func (a *AOF) Replay() ([]protocol.Value, error) {
+func (a *AOF) Replay(state StateReceiver) error {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
 
 	f, err := os.OpenFile(a.path, os.O_RDONLY, 0644)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return nil, nil
+			return nil
 		}
-		return nil, err
+		return err
 	}
 	defer f.Close()
 
-	return parse(f)
+	commands, err := parse(f)
+	if err != nil {
+		return err
+	}
+
+	for _, v := range commands {
+		if len(v.Array) == 0 {
+			continue
+		}
+
+		operation := strings.ToUpper(v.Array[0].Bulk)
+
+		switch operation {
+		case "SET":
+			if len(v.Array) >= 3 {
+				key := v.Array[1].Bulk
+				value := v.Array[2].Bulk
+				state.Set(key, value)
+				log.Printf("AOF replay: SET %s", key)
+			}
+		case "DELETE":
+			if len(v.Array) >= 2 {
+				key := v.Array[1].Bulk
+				state.Delete(key)
+				log.Printf("AOF replay: DELETE %s", key)
+			}
+		}
+	}
+
+	return nil
 }
 
 func parse(r io.Reader) ([]protocol.Value, error) {
 	reader := bufio.NewReader(r)
 	// Optimization 3: Preallocate slice to reduce allocations
-	commands := make([]protocol.Value, 0, 256)
+	commands := make([]protocol.Value, 0)
 
 	for {
 		var v protocol.Value
@@ -125,7 +132,9 @@ func parse(r io.Reader) ([]protocol.Value, error) {
 			if err == io.EOF {
 				break
 			}
-			// Optimization 4: Return error instead of silently ignoring
+			if err.Error() == "empty line" {
+				continue
+			}
 			return commands, err
 		}
 		commands = append(commands, v)

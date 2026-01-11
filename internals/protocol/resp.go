@@ -62,6 +62,10 @@ func (v *Value) ReadArray(r *bufio.Reader) error {
 		return err
 	}
 
+	if len(line) == 0 {
+		return errors.New("empty line")
+	}
+
 	if line[0] != '*' {
 		return errors.New("expected array")
 	}
