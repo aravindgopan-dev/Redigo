@@ -42,4 +42,20 @@ func Handle(userState *state.User, v *protocol.Value, appState *state.AppState) 
 
 	result := handler(v, appState, userState)
 	writeResponse(userState, result)
+
+	// Persist write commands to AOF if enabled
+	if appState.AOF != nil && isWriteCommand(operation) {
+		appState.AOF.Write(v)
+	}
+
+}
+
+// isWriteCommand returns true for commands that modify data and should be persisted
+func isWriteCommand(op string) bool {
+	writeCommands := map[string]bool{
+		"SET":    true,
+		"DELETE": true,
+		"EXPIRE": true,
+	}
+	return writeCommands[op]
 }

@@ -66,6 +66,10 @@ func (v *Value) ReadArray(r *bufio.Reader) error {
 		return errors.New("expected array")
 	}
 	arrlen, err := strconv.Atoi(line[1:])
+	if err != nil {
+		return err
+	}
+	v.Typ = ARRAY
 
 	for range arrlen {
 		bulk, err := ReadBulk(r)
