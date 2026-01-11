@@ -5,13 +5,12 @@ import (
 	"redis/internals/state"
 )
 
-func Multi(v *protocol.Value, appState *state.AppState, userState *state.User) {
+func Multi(v *protocol.Value, appState *state.AppState, userState *state.User) *protocol.Value {
 	if userState.InTransaction {
-		writeResponse(userState, &protocol.Value{Typ: protocol.ERROR, Err: "ERR MULTI calls can not be nested"})
-		return
+		return &protocol.Value{Typ: protocol.ERROR, Err: "ERR MULTI calls can not be nested"}
 	}
 
 	userState.InTransaction = true
 	userState.CommandQueue = make([]*protocol.Value, 0)
-	writeResponse(userState, &protocol.Value{Typ: protocol.STRING, Str: "OK"})
+	return &protocol.Value{Typ: protocol.STRING, Str: "OK"}
 }

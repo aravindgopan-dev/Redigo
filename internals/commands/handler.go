@@ -7,26 +7,21 @@ import (
 	"redis/internals/state"
 )
 
-type HandlerType func(*protocol.Value, *state.AppState) *protocol.Value
+type HandlerType func(*protocol.Value, *state.AppState, *state.User) *protocol.Value
 
 func GetHandlers() map[string]HandlerType {
 	return map[string]HandlerType{
-		"GET":    Get,
-		"SET":    Set,
-		"DELETE": Delete,
-		"EXISTS": Exists,
-		"KEYS":   Keys,
-		"EXPIRE": Expire,
-		"TTL":    TTL,
-	}
-}
-
-func isSafeCommand(operation string) bool {
-	switch operation {
-	case "AUTH", "HELLO", "PING", "QUIT":
-		return true
-	default:
-		return false
+		"GET":     Get,
+		"SET":     Set,
+		"DELETE":  Delete,
+		"EXISTS":  Exists,
+		"KEYS":    Keys,
+		"EXPIRE":  Expire,
+		"TTL":     TTL,
+		"AUTH":    Auth,
+		"MULTI":   Multi,
+		"EXEC":    Exec,
+		"DISCARD": Discard,
 	}
 }
 
@@ -37,39 +32,7 @@ func Handle(userState *state.User, v *protocol.Value, appState *state.AppState) 
 	}
 
 	handlers := GetHandlers()
-
 	operation := strings.ToUpper(v.Array[0].Bulk)
-
-	if operation == "AUTH" {
-		Auth(v, appState, userState)
-		return
-	}
-
-	if appState.RequirePass() && !userState.Auth && !isSafeCommand(operation) {
-		writeResponse(userState, &protocol.Value{Typ: protocol.ERROR, Err: "NOAUTH Authentication required"})
-		return
-	}
-
-	if operation == "MULTI" {
-		Multi(v, appState, userState)
-		return
-	}
-
-	if operation == "EXEC" {
-		Exec(v, appState, userState)
-		return
-	}
-
-	if operation == "DISCARD" {
-		Discard(v, appState, userState)
-		return
-	}
-
-	if userState.InTransaction {
-		userState.CommandQueue = append(userState.CommandQueue, v)
-		writeResponse(userState, &protocol.Value{Typ: protocol.STRING, Str: "QUEUED"})
-		return
-	}
 
 	handler, ok := handlers[operation]
 	if !ok {
@@ -77,6 +40,6 @@ func Handle(userState *state.User, v *protocol.Value, appState *state.AppState) 
 		return
 	}
 
-	result := handler(v, appState)
+	result := handler(v, appState, userState)
 	writeResponse(userState, result)
 }

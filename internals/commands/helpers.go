@@ -30,3 +30,18 @@ func deleteIfExpired(key string, appState *state.AppState) bool {
 func writeResponse(userState *state.User, v *protocol.Value) {
 	userState.Conn.Write(v.Marshal())
 }
+
+func CheckAuth(appState *state.AppState, userState *state.User) *protocol.Value {
+	if appState.RequirePass() && !userState.Auth {
+		return &protocol.Value{Typ: protocol.ERROR, Err: "NOAUTH Authentication required"}
+	}
+	return nil
+}
+
+func CheckTransaction(userState *state.User, v *protocol.Value) *protocol.Value {
+	if userState.InTransaction {
+		userState.CommandQueue = append(userState.CommandQueue, v)
+		return &protocol.Value{Typ: protocol.STRING, Str: "QUEUED"}
+	}
+	return nil
+}

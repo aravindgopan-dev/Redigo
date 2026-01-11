@@ -8,7 +8,14 @@ import (
 
 // Keys returns all keys matching the given pattern
 // Uses path.Match for glob-style pattern matching
-func Keys(v *protocol.Value, appState *state.AppState) *protocol.Value {
+func Keys(v *protocol.Value, appState *state.AppState, userState *state.User) *protocol.Value {
+	if err := CheckAuth(appState, userState); err != nil {
+		return err
+	}
+	if queued := CheckTransaction(userState, v); queued != nil {
+		return queued
+	}
+
 	if len(v.Array) != 2 {
 		return &protocol.Value{
 			Typ: protocol.ERROR,

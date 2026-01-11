@@ -5,13 +5,12 @@ import (
 	"redis/internals/state"
 )
 
-func Discard(v *protocol.Value, appState *state.AppState, userState *state.User) {
+func Discard(v *protocol.Value, appState *state.AppState, userState *state.User) *protocol.Value {
 	if !userState.InTransaction {
-		writeResponse(userState, &protocol.Value{Typ: protocol.ERROR, Err: "ERR DISCARD without MULTI"})
-		return
+		return &protocol.Value{Typ: protocol.ERROR, Err: "ERR DISCARD without MULTI"}
 	}
 
 	userState.InTransaction = false
 	userState.CommandQueue = nil
-	writeResponse(userState, &protocol.Value{Typ: protocol.STRING, Str: "OK"})
+	return &protocol.Value{Typ: protocol.STRING, Str: "OK"}
 }

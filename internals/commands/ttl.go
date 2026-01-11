@@ -6,7 +6,14 @@ import (
 	"time"
 )
 
-func TTL(v *protocol.Value, appState *state.AppState) *protocol.Value {
+func TTL(v *protocol.Value, appState *state.AppState, userState *state.User) *protocol.Value {
+	if err := CheckAuth(appState, userState); err != nil {
+		return err
+	}
+	if queued := CheckTransaction(userState, v); queued != nil {
+		return queued
+	}
+
 	if len(v.Array) != 2 {
 		return &protocol.Value{
 			Typ: protocol.ERROR,

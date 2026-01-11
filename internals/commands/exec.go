@@ -5,10 +5,9 @@ import (
 	"redis/internals/state"
 )
 
-func Exec(v *protocol.Value, appState *state.AppState, userState *state.User) {
+func Exec(v *protocol.Value, appState *state.AppState, userState *state.User) *protocol.Value {
 	if !userState.InTransaction {
-		writeResponse(userState, &protocol.Value{Typ: protocol.ERROR, Err: "ERR EXEC without MULTI"})
-		return
+		return &protocol.Value{Typ: protocol.ERROR, Err: "ERR EXEC without MULTI"}
 	}
 
 	results := make([]protocol.Value, 0, len(userState.CommandQueue))
@@ -29,16 +28,15 @@ func Exec(v *protocol.Value, appState *state.AppState, userState *state.User) {
 			continue
 		}
 
-		result := handler(cmd, appState)
+		result := handler(cmd, appState, userState)
 		results = append(results, *result)
 	}
 
 	userState.InTransaction = false
 	userState.CommandQueue = nil
 
-	response := &protocol.Value{
+	return &protocol.Value{
 		Typ:   protocol.ARRAY,
 		Array: results,
 	}
-	writeResponse(userState, response)
 }
