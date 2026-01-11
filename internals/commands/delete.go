@@ -1,0 +1,33 @@
+package commands
+
+import (
+	"redis/internals/protocol"
+	"redis/internals/state"
+)
+
+
+func Delete(v *protocol.Value, appState *state.AppState) *protocol.Value {
+	if len(v.Array) < 2 {
+		return &protocol.Value{
+			Typ: protocol.ERROR,
+			Err: "ERR wrong number of arguments for 'del' command",
+		}
+	}
+
+	appState.DB.Mutex.Lock()
+	defer appState.DB.Mutex.Unlock()
+
+	deletedCount := 0
+	for i := 1; i < len(v.Array); i++ {
+		key := v.Array[i].Bulk
+		if _, exists := appState.DB.Hashtable[key]; exists {
+			delete(appState.DB.Hashtable, key)
+			deletedCount++
+		}
+	}
+
+	return &protocol.Value{
+		Typ: protocol.INTEGER,
+		Num: deletedCount,
+	}
+}

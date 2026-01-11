@@ -9,17 +9,17 @@ import (
 	"redis/internals/state"
 )
 
-
-type HandlerType func( *protocol.Value, *state.AppState) *protocol.Value
-
+type HandlerType func(*protocol.Value, *state.AppState) *protocol.Value
 
 func GetHandlers() map[string]HandlerType {
 	return map[string]HandlerType{
-		"GET": Get,
-		"SET": Set,
+		"GET":    Get,
+		"SET":    Set,
+		"DELETE": Delete,
+		"EXISTS": Exists,
+		"KEYS":   Keys,
 	}
 }
-
 
 func Handle(conn net.Conn, v *protocol.Value, appState *state.AppState) {
 	if len(v.Array) == 0 {

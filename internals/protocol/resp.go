@@ -90,6 +90,12 @@ func (v *Value) Marshal() []byte {
 		return []byte("$-1\r\n")
 	case INTEGER:
 		return []byte(fmt.Sprintf(":%d\r\n", v.Num))
+	case ARRAY:
+		result := fmt.Sprintf("*%d\r\n", len(v.Array))
+		for _, item := range v.Array {
+			result += string(item.Marshal())
+		}
+		return []byte(result)
 	default:
 		return []byte("")
 	}
