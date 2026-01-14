@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
-
 	"log"
 	"redis/internals/protocol"
 	"strings"
@@ -123,7 +122,7 @@ func (a *AOF) Replay(state StateReceiver) error {
 
 func parse(r io.Reader) ([]protocol.Value, error) {
 	reader := bufio.NewReader(r)
-	// Optimization 3: Preallocate slice to reduce allocations
+
 	commands := make([]protocol.Value, 0)
 
 	for {

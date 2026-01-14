@@ -20,7 +20,7 @@ func deleteIfExpired(key string, appState *state.AppState) bool {
 	}
 
 	if isExpired(val) {
-		delete(appState.DB.Hashtable, key)
+		appState.Delete(key)
 		return true
 	}
 

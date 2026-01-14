@@ -27,7 +27,7 @@ func Delete(v *protocol.Value, appState *state.AppState, userState *state.User) 
 	for i := 1; i < len(v.Array); i++ {
 		key := v.Array[i].Bulk
 		if _, exists := appState.DB.Hashtable[key]; exists {
-			delete(appState.DB.Hashtable, key)
+			appState.Delete(key)
 			deletedCount++
 		}
 	}

@@ -53,7 +53,7 @@ func LoadConfig(path string) (*Config, error) {
 	var cfg Config
 	if err := yaml.Unmarshal(b, &cfg); err != nil {
 		return nil, fmt.Errorf("yaml parse failed: %w", err)
-	}else{
+	} else {
 		fmt.Printf("Config loaded \n")
 		fmt.Println(cfg)
 	}

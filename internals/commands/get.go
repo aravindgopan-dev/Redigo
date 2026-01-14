@@ -36,6 +36,8 @@ func Get(v *protocol.Value, appState *state.AppState, userState *state.User) *pr
 		return &protocol.Value{Typ: protocol.NULL}
 	}
 
+	appState.RecordAccess(key)
+
 	return &protocol.Value{
 		Typ:  protocol.BULK,
 		Bulk: valStruct.Val,

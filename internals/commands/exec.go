@@ -11,8 +11,6 @@ func Exec(v *protocol.Value, appState *state.AppState, userState *state.User) *p
 	}
 
 	results := make([]protocol.Value, 0, len(userState.CommandQueue))
-	handlers := GetHandlers()
-
 	for _, cmd := range userState.CommandQueue {
 		if len(cmd.Array) == 0 {
 			continue

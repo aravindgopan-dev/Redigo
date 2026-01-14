@@ -9,8 +9,10 @@ import (
 
 type HandlerType func(*protocol.Value, *state.AppState, *state.User) *protocol.Value
 
-func GetHandlers() map[string]HandlerType {
-	return map[string]HandlerType{
+var handlers map[string]HandlerType
+
+func init() {
+	handlers = map[string]HandlerType{
 		"GET":     Get,
 		"SET":     Set,
 		"DELETE":  Delete,
@@ -31,7 +33,6 @@ func Handle(userState *state.User, v *protocol.Value, appState *state.AppState) 
 		return
 	}
 
-	handlers := GetHandlers()
 	operation := strings.ToUpper(v.Array[0].Bulk)
 
 	handler, ok := handlers[operation]

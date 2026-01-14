@@ -3,7 +3,6 @@ package commands
 import (
 	"redis/internals/protocol"
 	"redis/internals/state"
-	"time"
 )
 
 // Set stores a key-value pair in the database
@@ -28,10 +27,7 @@ func Set(v *protocol.Value, appState *state.AppState, userState *state.User) *pr
 	key := v.Array[1].Bulk
 	value := v.Array[2].Bulk
 
-	appState.DB.Hashtable[key] = &state.Val{
-		Val: value,
-		TTL: time.Time{},
-	}
+	appState.Set(key, value)
 
 	return &protocol.Value{
 		Typ: protocol.STRING,

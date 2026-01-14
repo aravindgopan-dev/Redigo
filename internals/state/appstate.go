@@ -2,6 +2,7 @@ package state
 
 import (
 	"redis/internals/aof"
+	"redis/internals/eviction"
 	"redis/internals/ymlparser"
 	"sync"
 	"time"
@@ -18,9 +19,10 @@ type DB struct {
 }
 
 type AppState struct {
-	DB     *DB
-	AOF    *aof.AOF
-	config *ymlparser.Config
+	DB       *DB
+	AOF      *aof.AOF
+	config   *ymlparser.Config
+	Eviction *eviction.Manager
 }
 
 func InitAppState(configPath string) (*AppState, error) {
@@ -33,7 +35,8 @@ func InitAppState(configPath string) (*AppState, error) {
 		DB: &DB{
 			Hashtable: make(map[string]*Val),
 		},
-		config: cfg,
+		config:   cfg,
+		Eviction: eviction.New(cfg.Memory.MaxMemoryPolicy),
 	}
 
 	if cfg.AOF.AppendOnly {
@@ -53,11 +56,52 @@ func InitAppState(configPath string) (*AppState, error) {
 	return appState, nil
 }
 func (a *AppState) Set(key, value string) {
+	a.EvictIfNeeded()
+
+	a.Eviction.Add(key)
+
 	a.DB.Hashtable[key] = &Val{Val: value, TTL: time.Time{}}
+}
+
+func (a *AppState) EvictIfNeeded() {
+	maxMem := a.config.Memory.MaxMemory
+	policy := a.config.Memory.MaxMemoryPolicy
+
+	if maxMem <= 0 {
+		return
+	}
+
+	for len(a.DB.Hashtable) >= maxMem {
+		a.evictOne(policy)
+	}
+}
+
+func (a *AppState) evictOne(policy string) {
+	var keyToEvict string
+
+	if policy == "allkeys-random" {
+		// Random eviction from map
+		for k := range a.DB.Hashtable {
+			keyToEvict = k
+			break
+		}
+	} else {
+		// Use eviction manager for LRU/FIFO
+		keyToEvict = a.Eviction.PopEvict()
+	}
+
+	if keyToEvict != "" {
+		a.Delete(keyToEvict)
+	}
 }
 
 func (a *AppState) Delete(key string) {
 	delete(a.DB.Hashtable, key)
+	a.Eviction.Remove(key)
+}
+
+func (a *AppState) RecordAccess(key string) {
+	a.Eviction.Access(key)
 }
 
 func (a *AppState) RequirePass() bool {

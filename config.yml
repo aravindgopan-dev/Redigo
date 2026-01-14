@@ -17,5 +17,5 @@ auth:
 
 memory:
   maxmemory: 256
-  maxmemory-policy: allkeys-lfu
+  maxmemory-policy: allkeys-lru
   maxmemory-samples: 50
