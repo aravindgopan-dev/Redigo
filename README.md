@@ -1,64 +1,106 @@
-# Real-Time Database Implementation
+# Redigo
 
-This project is a high-performance, real-time database implementation compatible with Redis. It is designed to handle high-throughput workloads with data durability and configurable memory management.
+Redigo is a **Redis-inspired database** built from **first principles** as a learning project.  
+It explores how an in-memory database works by implementing core Redis concepts and behaviors.
+
+---
+
+## What Redigo Focuses On
+
+- TCP networking
+- RESP protocol parsing
+- In-memory data storage
+- Basic persistence mechanisms
+- Simple eviction strategies
+- Concurrency (handling multiple client connections)
+
+Redigo is suitable for students and backend learners interested in building systems software and understanding database internals.
+
+---
 
 ## RESP Protocol Implementation
-The system implements the **Redis Serialization Protocol (RESP)** to ensure compatibility with standard Redis clients.
 
-- **Serialization**: Converts internal data structures (Strings, Integers, Arrays, Errors) into the RESP format for network transmission.
-- **Deserialization**: Parses incoming TCP byte streams into structured commands that the engine can execute.
+Redigo implements a subset of the **Redis Serialization Protocol (RESP)**, allowing Redis-compatible clients to interact with the server.
 
-## Commands
+- **Serialization**  
+  Converts internal values (strings, integers, arrays, and errors) into RESP-formatted responses.
 
-The following table lists the implemented commands and their functions:
+- **Deserialization**  
+  Parses incoming TCP byte streams into structured commands executable by the engine.
 
-| Command   | Description                                                                 |
-| :-------- | :-------------------------------------------------------------------------- |
-| `GET`     | Get the value of a key.                                                     |
-| `SET`     | Set the string value of a key.                                              |
-| `DELETE`  | Delete a key.                                                               |
-| `EXISTS`  | Determine if a key exists.                                                  |
-| `KEYS`    | Find all keys matching the given pattern.                                   |
-| `EXPIRE`  | Set a key's time to live in seconds.                                        |
-| `TTL`     | Get the time to live for a key.                                             |
-| `AUTH`    | Authenticate to the server.                                                 |
-| `MULTI`   | Mark the start of a transaction block.                                      |
-| `EXEC`    | Execute all commands issued after MULTI.                                    |
-| `DISCARD` | Discard all commands issued after MULTI.                                    |
+---
 
-## Eviction Strategies
+## Supported Commands
 
-When `maxmemory` is reached, the system employs the following eviction strategies to free up space:
+The following Redis-style commands are implemented:
 
-| Strategy         | Description                                                          |
-| :--------------- | :------------------------------------------------------------------- |
-| `allkeys-lru`    | Evicts the **Least Recently Used** keys first. Best for caching.     |
-| `allkeys-random` | Evicts keys **randomly**. fast and low overhead.                     |
+| Command   | Description |
+|----------|------------|
+| `GET`     | Retrieve the value of a key |
+| `SET`     | Set the value of a key |
+| `DELETE`  | Remove a key |
+| `EXISTS`  | Check if a key exists |
+| `KEYS`    | List keys matching a pattern |
+| `EXPIRE`  | Set a TTL (in seconds) on a key |
+| `TTL`     | Get remaining TTL of a key |
+| `AUTH`    | Authenticate using a password |
+| `MULTI`   | Start a transaction |
+| `EXEC`    | Execute queued transaction commands |
+| `DISCARD` | Cancel a transaction |
 
-## Configuration Structure
+---
 
-The system is configured via a `config.yml` file. Below is the configuration structure:
+## Concurrency Model
+
+- Each client connection is handled concurrently.
+- Commands from multiple clients can be processed in parallel.
+- Shared in-memory state is protected using synchronization primitives.
+
+---
+
+## Memory Management & Eviction
+
+When the configured memory limit is reached, Redigo applies eviction strategies:
+
+| Strategy         | Description |
+|------------------|------------|
+| `allkeys-lru`    | Evicts the least recently accessed keys |
+| `allkeys-random` | Evicts keys randomly |
+
+---
+
+## Persistence
+
+Redigo includes persistence mechanisms inspired by Redis:
+
+- **Append-Only File (AOF)** for logging write operations
+- **RDB-style snapshots** at configurable intervals
+
+---
+
+## Configuration
+
+Redigo is configured using a `config.yml` file:
 
 ```yaml
 data:
-  dir: ./data            # Directory for storing data files
+  dir: ./data
 
 aof:
-  appendonly: yes        # Enable Append-Only File persistence
+  appendonly: yes
   appendfilename: "appendonly.aof"
-  appendfsync: everysec  # Fsync policy
+  appendfsync: everysec
 
 rdb:
-  save:                  # Snapshotting configuration
+  save:
     - seconds: 900
       changes: 1
   dbfilename: dump.rdb
 
 auth:
-  requirepass: "secret"  # Password for AUTH command
+  requirepass: "secret"
 
 memory:
-  maxmemory: 104857600       # Max memory in bytes
-  maxmemory-policy: allkeys-lru # Eviction policy
-  maxmemory-samples: 5       # Sample size for approximations
-```
+  maxmemory: 104857600
+  maxmemory-policy: allkeys-lru
+  maxmemory-samples: 5
