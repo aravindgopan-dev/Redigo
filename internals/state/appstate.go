@@ -80,13 +80,11 @@ func (a *AppState) evictOne(policy string) {
 	var keyToEvict string
 
 	if policy == "allkeys-random" {
-		// Random eviction from map
 		for k := range a.DB.Hashtable {
 			keyToEvict = k
 			break
 		}
 	} else {
-		// Use eviction manager for LRU/FIFO
 		keyToEvict = a.Eviction.PopEvict()
 	}
 
