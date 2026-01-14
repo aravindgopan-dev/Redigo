@@ -5,6 +5,9 @@ It explores how an in-memory database works by implementing core Redis concepts 
 
 ---
 
+<img width="1345" height="514" alt="Screenshot 2026-01-14 225136" src="https://github.com/user-attachments/assets/afecb1d9-56a9-4d3b-b4f0-1785d60a309d" />
+
+
 ## What Redigo Focuses On
 
 - TCP networking
